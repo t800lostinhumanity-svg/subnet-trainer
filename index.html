@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnet Trainer</title>
+<meta name="description" content="Entraînement au calcul de sous-réseaux IPv4, masques et VLSM, avec correction expliquée pas à pas.">
+<style>
+:root{--bg:#f6f8fb;--panel:#fff;--ink:#14202b;--muted:#5c6b78;--line:#d9e1e8;--accent:#0e7490;--ok:#15803d;--ko:#b91c1c;--soft:#ecfeff;--mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--panel:#111a2b;--ink:#e6edf3;--muted:#93a3b5;--line:#22314a;--accent:#22d3ee;--ok:#4ade80;--ko:#f87171;--soft:#0f2633}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{max-width:900px;margin:0 auto;padding:24px 16px 8px}
+h1{margin:0;font-size:28px}h1 span{color:var(--accent);font-family:var(--mono)}
+header p{margin:4px 0 0;color:var(--muted)}
+main{max-width:900px;margin:0 auto;padding:8px 16px 40px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+nav button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;min-height:42px}
+nav button[aria-selected=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){nav button[aria-selected=true],.btn.primary{color:#04121a}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.q{font-size:20px;font-weight:600}.q code{font-family:var(--mono);color:var(--accent);font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input,select{font:16px var(--mono);padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:42px;width:100%}
+input.ok{border-color:var(--ok);outline:1px solid var(--ok)}input.ko{border-color:var(--ko);outline:1px solid var(--ko)}
+.fb{margin-top:12px;padding:12px;border-radius:10px;background:var(--soft);display:none}.fb.show{display:block}
+.fb ol{margin:6px 0 0;padding-left:20px}.fb .good{color:var(--ok);font-weight:700}.fb .bad{color:var(--ko);font-weight:700}
+.score{display:flex;gap:16px;font-family:var(--mono);font-size:14px;color:var(--muted)}.score b{color:var(--ink);font-size:18px}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+textarea{font:14px var(--mono);width:100%;min-height:120px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+footer{max-width:900px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+.err{color:var(--ko);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Subnet <span>Trainer</span></h1>
+  <p>Sous-réseaux IPv4, masques et VLSM : exercices infinis, correction expliquée pas à pas.</p>
+</header>
+<main>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="train">Entraînement</button>
+    <button role="tab" aria-selected="false" data-tab="calc">Calculatrice</button>
+    <button role="tab" aria-selected="false" data-tab="vlsm">VLSM</button>
+  </nav>
+
+  <section id="train">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <label style="flex-direction:row;align-items:center;gap:8px">Exercice
+            <select id="type" style="width:auto">
+              <option value="analyse">Analyser une adresse</option>
+              <option value="mask">Masque ↔ CIDR</option>
+              <option value="hosts">Préfixe pour N hôtes</option>
+              <option value="same">Même réseau ?</option>
+            </select></label>
+          <label style="flex-direction:row;align-items:center;gap:8px">Niveau
+            <select id="level" style="width:auto">
+              <option value="1">1 · 4e octet</option>
+              <option value="2" selected>2 · 3e et 4e octets</option>
+              <option value="3">3 · Tout</option>
+            </select></label>
+        </div>
+        <div class="score"><span>Score <b id="sc">0</b>/<b id="tot">0</b></span><span>Série <b id="streak">0</b></span><span>Record <b id="best">0</b></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="q" id="question"></div>
+      <div class="grid" id="fields"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="check">Vérifier</button>
+        <button class="btn" id="next">Nouvel exercice</button>
+        <button class="btn" id="reveal">Voir la solution</button>
+      </div>
+      <div class="fb" id="fb" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="calc" hidden>
+    <div class="card">
+      <div class="grid">
+        <label>Adresse IP<input id="cip" value="192.168.37.200"></label>
+        <label>Préfixe ou masque<input id="cmask" value="/27"></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="cgo">Calculer</button></div>
+      <div id="cout"></div>
+    </div>
+  </section>
+
+  <section id="vlsm" hidden>
+    <div class="card">
+      <div class="grid">
+        <label>Réseau à découper<input id="vnet" value="192.168.10.0/24"></label>
+      </div>
+      <label style="margin-top:10px">Besoins (un par ligne : nom, nombre d'hôtes)
+        <textarea id="vneeds">Utilisateurs, 100
+Wi-Fi invités, 20
+Serveurs, 10
+Lien routeur, 2</textarea></label>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="vgo">Découper</button><button class="btn" id="vrand">Énoncé aléatoire</button></div>
+      <div id="vout"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  Fait par <a href="https://github.com/t800lostinhumanity-svg">Antoine Ricci</a>, en formation TSSR à l'AFPA de Corte. Code source sur <a href="https://github.com/t800lostinhumanity-svg/subnet-trainer">GitHub</a>. Rien n'est envoyé : tout se calcule dans votre navigateur.
+</footer>
+
+<script src="subnet.js"></script>
+<script>
+(function () {
+  'use strict';
+  const S = window.Subnet, $ = id => document.getElementById(id);
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  let state = { sc: 0, tot: 0, streak: 0, best: store.get('st-best', 0) };
+  let ex = null, answered = false;
+
+  // tabs
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+    ['train', 'calc', 'vlsm'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  }));
+
+  const FIELDS = { analyse: [['network', 'Adresse réseau'], ['broadcast', 'Broadcast'], ['first', '1er hôte'], ['last', 'Dernier hôte'], ['hosts', 'Nb d\'hôtes'], ['mask', 'Masque']] };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+  function input(key, label) { return `<label>${label}<input data-k="${key}" autocomplete="off" spellcheck="false" inputmode="decimal"></label>`; }
+
+  function render() {
+    answered = false; $('fb').className = 'fb'; $('fb').innerHTML = '';
+    ex = S.exercise($('type').value, +$('level').value);
+    let q = '', f = '';
+    if (ex.type === 'analyse') { q = `Analyse <code>${ex.ip}/${ex.cidr}</code>`; f = FIELDS.analyse.map(x => input(...x)).join(''); }
+    if (ex.type === 'mask') {
+      q = ex.ask === 'mask' ? `Quel masque correspond à <code>/${ex.cidr}</code> ?` : `Quel préfixe correspond au masque <code>${ex.mask}</code> ?`;
+      f = input('v', ex.ask === 'mask' ? 'Masque (ex. 255.255.255.0)' : 'Préfixe (ex. 24)');
+    }
+    if (ex.type === 'hosts') { q = `Plus petit préfixe pour <code>${ex.hosts}</code> hôtes ?`; f = input('v', 'Préfixe (ex. 26)'); }
+    if (ex.type === 'same') {
+      q = `<code>${ex.a}</code> et <code>${ex.b}</code> en <code>/${ex.cidr}</code> : même réseau ?`;
+      f = `<label>Réponse<select data-k="v"><option value="">—</option><option value="true">Oui</option><option value="false">Non</option></select></label>`;
+    }
+    $('question').innerHTML = q; $('fields').innerHTML = f;
+    const first = $('fields').querySelector('input,select'); if (first) first.focus();
+  }
+
+  function norm(v) { return String(v).trim().replace(/^\//, ''); }
+
+  function check(reveal) {
+    if (!ex) return;
+    const inputs = [...$('fields').querySelectorAll('[data-k]')];
+    let allOk = true;
+    inputs.forEach(el => {
+      const k = el.dataset.k;
+      const expected = ex.type === 'analyse' ? ex.answer[k] : ex.answer;
+      if (reveal) el.value = expected;
+      const ok = norm(el.value) === String(expected);
+      el.classList.toggle('ok', ok); el.classList.toggle('ko', !ok);
+      if (!ok) allOk = false;
+    });
+    if (!answered && !reveal) {
+      answered = true; state.tot++;
+      if (allOk) { state.sc++; state.streak++; state.best = Math.max(state.best, state.streak); store.set('st-best', state.best); }
+      else state.streak = 0;
+    } else if (reveal && !answered) { answered = true; state.tot++; state.streak = 0; }
+    ['sc', 'tot', 'streak', 'best'].forEach(k => $(k).textContent = state[k]);
+    const ip = ex.ip || ex.a, cidr = ex.cidr ?? (ex.mask ? S.maskToCidr(ex.mask) : ex.answer);
+    let steps = [];
+    if (ex.type === 'analyse' || ex.type === 'same') steps = S.explain(ip, cidr);
+    if (ex.type === 'same') {
+      const a = S.analyse(ex.a, ex.cidr), b = S.analyse(ex.b, ex.cidr);
+      steps.push(`${ex.a} → réseau ${a.network} ; ${ex.b} → réseau ${b.network}.`);
+    }
+    if (ex.type === 'mask') steps = [`/${cidr} = ${cidr} bits à 1 puis ${32 - cidr} bits à 0.`, `En décimal, octet par octet : ${S.cidrToMask(cidr)}.`, 'Valeurs à connaître : 128, 192, 224, 240, 248, 252, 254, 255.'];
+    if (ex.type === 'hosts') steps = [`Il faut 2^n − 2 ≥ ${ex.hosts}.`, `n = ${32 - ex.answer} bits d'hôte → 2^${32 - ex.answer} − 2 = ${S.usableHosts(ex.answer)} hôtes.`, `Préfixe : 32 − ${32 - ex.answer} = /${ex.answer}.`];
+    $('fb').className = 'fb show';
+    $('fb').innerHTML = (reveal ? '<span>Solution :</span>' : allOk ? '<span class="good">Bravo, tout est juste !</span>' : '<span class="bad">Pas tout à fait. La méthode :</span>')
+      + '<ol>' + steps.map(s => `<li>${esc(s)}</li>`).join('') + '</ol>';
+  }
+
+  $('check').addEventListener('click', () => check(false));
+  $('reveal').addEventListener('click', () => check(true));
+  $('next').addEventListener('click', render);
+  $('type').addEventListener('change', render); $('level').addEventListener('change', render);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('train').hidden) { answered ? render() : check(false); } });
+  $('best').textContent = state.best;
+
+  // calculator
+  function table(rows) { return '<div class="tablewrap"><table>' + rows.map(r => `<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('') + '</table></div>'; }
+  $('cgo').addEventListener('click', () => {
+    try {
+      const m = $('cmask').value.trim();
+      const cidr = m.includes('.') ? S.maskToCidr(m) : +m.replace('/', '');
+      if (!(cidr >= 0 && cidr <= 32)) throw new Error('Préfixe invalide');
+      const r = S.analyse($('cip').value, cidr);
+      $('cout').innerHTML = table([['Réseau', `${r.network}/${r.cidr}`], ['Masque', r.mask], ['Broadcast', r.broadcast], ['Plage', `${r.first} → ${r.last}`], ['Hôtes', r.hosts], ['Taille du bloc', r.blockSize]])
+        + '<div class="fb show"><ol>' + S.explain($('cip').value, cidr).map(s => `<li>${esc(s)}</li>`).join('') + '</ol></div>';
+    } catch (e) { $('cout').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  });
+
+  // VLSM
+  $('vgo').addEventListener('click', () => {
+    try {
+      const needs = $('vneeds').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const i = l.lastIndexOf(','); const hosts = parseInt(l.slice(i + 1), 10);
+        if (i < 0 || !(hosts > 0)) throw new Error('Ligne invalide : « ' + l + ' »');
+        return { name: l.slice(0, i).trim(), hosts };
+      });
+      const out = S.vlsm($('vnet').value.trim(), needs);
+      $('vout').innerHTML = '<div class="tablewrap"><table><tr><th>Sous-réseau</th><th>Besoin</th><th>Réseau</th><th>Masque</th><th>Plage</th><th>Broadcast</th><th>Capacité</th></tr>'
+        + out.map(o => `<tr><td>${esc(o.name)}</td><td>${o.need}</td><td>${o.network}/${o.cidr}</td><td>${o.mask}</td><td>${o.first} → ${o.last}</td><td>${o.broadcast}</td><td>${o.hosts}</td></tr>`).join('')
+        + '</table></div><p style="color:var(--muted);font-size:14px">Méthode : on trie les besoins du plus grand au plus petit, puis on place chaque sous-réseau sur la première frontière libre de sa taille.</p>';
+    } catch (e) { $('vout').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  });
+  $('vrand').addEventListener('click', () => {
+    const names = ['Direction', 'Comptabilité', 'Commercial', 'Atelier', 'Wi-Fi invités', 'Serveurs', 'Téléphonie IP', 'Caméras'];
+    const n = 3 + Math.floor(Math.random() * 3), picked = names.sort(() => Math.random() - .5).slice(0, n);
+    $('vnet').value = `192.168.${Math.floor(Math.random() * 250)}.0/24`;
+    $('vneeds').value = picked.map((x, i) => `${x}, ${[60, 28, 25, 12, 6, 5][i] - Math.floor(Math.random() * 4)}`).join('\n') + '\nLien routeur, 2';
+    $('vout').innerHTML = '<p style="color:var(--muted)">Essayez de trouver le découpage sur papier, puis cliquez sur « Découper » pour vérifier.</p>';
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
